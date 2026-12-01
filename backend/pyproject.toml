@@ -1,0 +1,19 @@
+# Vercel 的构建器使用此清单，直接依赖与 requirements.txt 保持一致。
+[project]
+name = "dazhou-support-backend"
+version = "1.0.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi==0.163.2",
+    "uvicorn[standard]==0.55.0",
+    "pydantic==2.12.3",
+    "pydantic-settings==2.16.3",
+    "requests==2.34.2",
+    "langgraph==1.2.24",
+]
+
+[tool.uv]
+package = false
+
+[tool.vercel]
+entrypoint = "api.index:app"

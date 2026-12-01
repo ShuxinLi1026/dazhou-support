@@ -1,0 +1,12 @@
+**/.env
+**/.env.*
+.git
+.local
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/node_modules
+**/.next
+**/.vercel
+**/next-env.d.ts
+**/*.tsbuildinfo
