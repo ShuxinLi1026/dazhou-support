@@ -1,75 +1,113 @@
 # 答舟智能客服
 
-输入一个问题，客服会先判断类型，再查知识、查业务数据或生成投诉工单，最后给出回复。网页、普通 HTTP、SSE 和 CLI 共用同一套 LangGraph 流程。
+面向电商咨询的多 Agent 客服应用。它先判断用户在问什么，再检索知识库、查询订单和物流，或生成投诉工单，最后整理成一条回复。支持网页、HTTP API、SSE 和命令行。
 
-本项目按 [完整复现计划](../ai-customer-service-agent/docs/REA项目分析与完整复现计划.md) 独立实现。原版基线提交为 `9a7888023b5bc64b9bf0ca78ce9e94dc750aec42`。本机验收见 [复现记录](docs/复现记录.md)。
+**技术栈** · Next.js · FastAPI · LangGraph · Chat Completions
 
-## 本机运行
+| 试着问 | 能看到什么 |
+| --- | --- |
+| 智能蓝牙耳机 Pro 续航多久？ | 从演示知识库检索商品信息 |
+| 查询订单 ORD-001 | 查询订单状态、商品和金额 |
+| ORD-001 到哪里了？ | 查询承运方、运单号和物流进度 |
+| 我要投诉 | 生成带编号、类别和摘要的工单 |
 
-以下命令使用 Windows PowerShell，需安装 Python 3.13、Node 22 和 npm。先在仓库根目录安装依赖。
+## 快速开始
+
+以下命令使用 Windows PowerShell，需要 Git、Python 3.13、Node.js 22 和 npm。
+
+### 1. 安装依赖
 
 ```powershell
+git clone https://github.com/ShuxinLi1026/dazhou-support.git
+Set-Location dazhou-support
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt -c backend/constraints.txt
 npm.cmd --prefix frontend ci
 ```
 
-三个终端各自从仓库根目录运行。第一个终端运行固定模型服务，无需联网或凭据。它只响应这套演示的固定规则。
+### 2. 选择模型
+
+使用真实模型时，复制 [配置示例](backend/.env.example) 到 `backend/.env`，填写 `LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL`。模型服务需要兼容 Chat Completions，并支持 JSON 输出和工具调用。`LLM_BASE_URL` 填接口基址，由程序追加 `/chat/completions`。
+
+<details>
+<summary>没有 API Key 时，使用本地演示模型</summary>
+
+在一个终端从项目根目录启动演示模型，并保持终端运行。
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/fixed_model.py --port 18080
 ```
 
-第二个终端运行后端。
+在另一个终端设置以下变量，再在同一个终端启动后端。本地演示模型为内置场景提供固定回包。
 
 ```powershell
-$env:LLM_API_KEY = 'local-test-only'
-$env:LLM_MODEL = 'local-test-model'
 $env:LLM_BASE_URL = 'http://127.0.0.1:18080/v1'
+$env:LLM_MODEL = 'local-test-model'
+$env:LLM_API_KEY = 'local-test-only'
 $env:NO_PROXY = '127.0.0.1,localhost,::1'
+```
+
+</details>
+
+### 3. 启动前后端
+
+从项目根目录进入 `backend`，启动 API。使用本地演示模型时，请在上一步已设置变量的终端运行。
+
+```powershell
 Set-Location backend
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-第三个终端运行前端。
+在新终端回到项目根目录，启动网页。
 
 ```powershell
-$env:NEXT_PUBLIC_API_BASE = 'http://localhost:8000'
+$env:NEXT_PUBLIC_API_BASE = 'http://127.0.0.1:8000'
 npm.cmd --prefix frontend run dev
 ```
 
-打开 [聊天页](http://localhost:3000)。可以试试“你们有什么产品？”、“查询订单 ORD-001”、“ORD-001 到哪里了？”、“怎么退货？”、“我要投诉”和“你好”。展开 **Agent 处理过程** 可以查看本轮走过的节点。
+打开 [客服页面](http://localhost:3000)，输入 `查询订单 ORD-001`。演示订单已发货，金额为 299 元。点击 **Agent 处理过程** 可以查看该轮咨询经过的节点。API 启动后也可以打开 [接口文档](http://127.0.0.1:8000/docs)。
 
-若要使用真实模型，在 `backend/.env` 配置 `LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL`，格式见 [配置示例](backend/.env.example)。模型需要支持 Chat Completions 的 JSON 输出和工具调用。从新终端启动后端，服务会读取该文件。`DATA_PROVIDER` 默认是 `demo`，也支持 `module.path:ClassName` 指定实现 [数据接口](backend/app/data/base.py) 的无参类。
+## API 与命令行
 
-## 其他入口
+| 方法与路径 | 用途 |
+| --- | --- |
+| `GET /api/health` | 检查服务状态，返回 `{"status":"ok"}` |
+| `POST /api/chat` | 接收 `message`（1–2000 字符），返回 `reply`、`intent`、`thought_chain` 和 `escalation_ticket` |
+| `POST /api/chat/stream` | 接收相同的请求体，通过 SSE 返回处理步骤、完整回复和结束事件，生成工单时也会推送工单事件 |
 
-- `GET /api/health` 检查服务是否可达。`POST /api/chat` 输入 `{"message":"查询订单 ORD-001"}`，返回回复、意图、处理步骤和可选工单。
-- `POST /api/chat/stream` 接受同一请求体，先发分流开始事件，再发完成步骤、完整回复、可选工单和结束事件。
-- CLI 在 `backend` 中执行 `..\.venv\Scripts\python.exe -X utf8 -m app.cli`。固定模型模式下，在 CLI 终端设置对应的 `LLM_*` 变量。进入后用 `/help` 查看命令，输入 `/quit` 退出。
+用 PowerShell 发送一条订单查询。
 
-## 重放验收
+```powershell
+$body = @{ message = '查询订单 ORD-001' } | ConvertTo-Json -Compress
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8000/api/chat' `
+  -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body))
+```
 
-固定模式会自动启动临时的本机模型服务和后端。可只验复现版，也可传入原版 `backend` 路径和独立 Python 环境逐项对照。
+若只想在终端对话，在 `backend` 目录运行 `..\.venv\Scripts\python.exe -X utf8 -m app.cli`。输入 `/help` 查看命令，输入 `/quit` 退出。本地演示模式下，CLI 所在终端也需要设置上面的模型变量。
+
+## 工作流程
+
+```mermaid
+flowchart LR
+    A[接收问题] --> B[识别咨询意图]
+    B --> C[检索知识库]
+    B --> D[调用业务工具]
+    B --> E[生成投诉工单]
+    C --> F[汇总回复]
+    D --> F
+    E --> F
+```
+
+项目默认使用 `DATA_PROVIDER=demo`，内置演示商品、订单、物流和售后知识。接入自己的数据时，实现 [ECommerceDataProvider 接口](backend/app/data/base.py)，再把 `backend/.env` 中的 `DATA_PROVIDER` 设为 `module.path:ClassName`。
+
+## 本地检查
+
+以下命令从项目根目录运行。集成检查会临时启动本地演示模型，验证聊天接口、SSE 和 CLI。
 
 ```powershell
 Push-Location backend
 ..\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v
 Pop-Location
 .\.venv\Scripts\python.exe scripts/replay.py
-
-# 路径可指向固定提交的原版归档或干净检出
-.\.venv\Scripts\python.exe scripts/replay.py --reference-backend .local/reference-source/backend --reference-python .local/reference-venv/Scripts/python.exe
+npm.cmd --prefix frontend run lint
 ```
-
-配好真实模型后，运行以下命令对照原版与复现版的六个问题。脚本读取当前环境或 `backend/.env`，报告写入 `.local/replay-real/report.json`。
-
-```powershell
-.\.venv\Scripts\python.exe scripts/compare_real_model.py --reference-backend .local/reference-source/backend --reference-python .local/reference-venv/Scripts/python.exe
-```
-
-某一题遇到模型连接故障时，可在同一命令末尾加 `--question '怎么退货？'` 只重跑这一题。单题报告默认保存在 `.local/replay-real` 的独立子目录。
-
-## 部署
-
-使用 Docker Compose 时，在仓库根目录执行 `docker compose --env-file backend/.env up --build`。前端默认对浏览器使用 `http://localhost:8000`。跨机器部署时，在构建前设置 `NEXT_PUBLIC_API_BASE` 为用户浏览器可达的后端地址。Render 使用仓库根目录的 `render.yaml`，Vercel 以 `backend` 为项目根目录。
