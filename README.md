@@ -7,8 +7,8 @@
 | 试着问 | 能看到什么 |
 | --- | --- |
 | 智能蓝牙耳机 Pro 续航多久？ | 从演示知识库检索商品信息 |
-| 查询订单 ORD-001 | 查询订单状态、商品和金额 |
-| ORD-001 到哪里了？ | 查询承运方、运单号和物流进度 |
+| 查询订单 ORD-001 | 查看发货状态和订单金额 |
+| ORD-001 到哪里了？ | 查看承运方和运单号 |
 | 我要投诉 | 生成带编号、类别和摘要的工单 |
 
 ## 快速开始
@@ -98,7 +98,7 @@ flowchart LR
     E --> F
 ```
 
-项目默认使用 `DATA_PROVIDER=demo`，内置演示商品、订单、物流和售后知识。接入自己的数据时，实现 [ECommerceDataProvider 接口](backend/app/data/base.py)，再把 `backend/.env` 中的 `DATA_PROVIDER` 设为 `module.path:ClassName`。
+项目默认使用 `DATA_PROVIDER=demo`，内置演示商品、订单、物流和售后知识。接入自己的数据时，提供一个可导入的无参类，实现 [ECommerceDataProvider 接口](backend/app/data/base.py)，再把 `backend/.env` 中的 `DATA_PROVIDER` 设为 `module.path:ClassName`。
 
 ## 本地检查
 
